@@ -1,14 +1,14 @@
-// The year as a program that is still running: fills callstack.html with today's numbers.
+// The year as a program that is still running: today's numbers, for callstack.html and the README.
 
 import { readFile } from 'node:fs/promises';
 import { DISPLAY } from './cards/plates.mjs';
 
-export async function callstack({ s, data, langItems, config }) {
+export function callstackData({ s, data, langItems, config }) {
   let depth = 0;
   const days = s.days.map(([d, c]) => [d, c, (depth = c ? depth + 1 : 0)]);
   // Today may still be empty; the streak is alive, so the run is paused on yesterday.
   if (s.current.length && !days.at(-1)[1]) days.pop();
-  const page = {
+  return {
     login: config.login,
     name: `${config.name.first} ${config.name.last}`,
     role: config.role,
@@ -29,6 +29,9 @@ export async function callstack({ s, data, langItems, config }) {
     languagesAt: data.languages?.at?.slice(0, 10),
     repos: data.languages?.repos,
   };
+}
+
+export async function callstack(page) {
   const html = await readFile(new URL('./callstack.html', import.meta.url), 'utf8');
   return html.replace('__DATA__', () => JSON.stringify(page).replace(/</g, '\\u003c'));
 }

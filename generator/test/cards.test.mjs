@@ -5,13 +5,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
 import { config } from '../config.mjs';
 import { themes } from '../lib/theme.mjs';
 import { FontKit } from '../lib/fonts.mjs';
 import { summarize, languageShares } from '../lib/stats.mjs';
 import { hero, section, work, workRowHeight, tools, lately, toolsRowHeight, contact } from '../cards/editorial.mjs';
 import { output, rhythm, streak, languages } from '../cards/plates.mjs';
-import { callstack } from '../callstack.mjs';
+import { callstack, callstackData } from '../callstack.mjs';
+import * as readme from '../cards/readme.mjs';
 
 const fonts = await new FontKit().load({ offline: true });
 
@@ -21,8 +23,8 @@ const data = {
     days: Array.from({ length: 371 }, (_, i) => [new Date(t0 + i * 86400000).toISOString().slice(0, 10), (i * 7) % 5]),
     lastYearTotal: 742,
   },
-  languages: { perLanguage: [{ name: 'TypeScript', bytes: 9 }, { name: 'C#', bytes: 6 }, { name: 'TSQL', bytes: 1 }], repos: 3 },
-  commits: { hours: Array.from({ length: 24 }, (_, h) => (h * 5) % 11), weekdays: [3, 4, 5, 6, 7, 2, 9], total: 36 },
+  languages: { perLanguage: [{ name: 'TypeScript', bytes: 9 }, { name: 'C#', bytes: 6 }, { name: 'TSQL', bytes: 1 }], repos: 3, at: '2026-10-03T00:00:00.000Z' },
+  commits: { hours: Array.from({ length: 24 }, (_, h) => (h * 5) % 11), weekdays: [3, 4, 5, 6, 7, 2, 9], total: 36, at: '2026-10-03T00:00:00.000Z' },
 };
 const s = summarize(data);
 const toolsGroup = config.tools.find((g) => !g.entries);
@@ -42,6 +44,13 @@ const makers = {
   streakBroken: (theme) => streak({ theme, fonts, s: { ...s, current: { length: 0, start: null, end: null } } }),
   languages: (theme) => languages({ theme, fonts, items: languageShares(data.languages.perLanguage), repos: 3 }),
 };
+
+const D = callstackData({ s, data, langItems: languageShares(data.languages.perLanguage), config });
+const idle = { ...D, current: { length: 0 }, hours: null };
+for (const name of ['run', 'stack', 'talk']) {
+  makers[`readme-${name}`] = () => readme[name]({ fonts, D, W: readme.WIDE });
+  makers[`readme-${name}-narrow`] = () => readme[name]({ fonts, D: idle, W: readme.NARROW });
+}
 
 for (const [name, make] of Object.entries(makers)) {
   for (const theme of ['light', 'dark']) {
@@ -64,11 +73,19 @@ test('a streak past 100 days shows in full, on the card and on the call stack', 
   assert.match(svg, /<title>Current streak 171 days/);
   assert.equal((svg.match(/class="odo"/g) || []).length, 3);
 
-  const html = await callstack({ s: long, data, langItems: languageShares(data.languages.perLanguage), config });
+  const D = callstackData({ s: long, data, langItems: languageShares(data.languages.perLanguage), config });
+  assert.match(await readme.run({ fonts, D, W: readme.WIDE }).render(), /<title>171 calls deep, no return yet\.<\/title>/);
+  const html = await callstack(D);
   const page = JSON.parse(html.match(/id="data">(.*)<\/script>/)[1]);
   assert.deepEqual(page.days.at(-1), ['2026-10-03', 1, 171]);
   assert.equal(page.current.length, 171);
   new vm.Script(html.match(/<script>([\s\S]*)<\/script>/)[1]); // throws if the page's script does not parse
+});
+
+test('every image the README shows is one the build writes', async () => {
+  const text = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
+  const shown = [...text.matchAll(/\/output\/([\w-]+)\.svg/g)].map((m) => m[1]);
+  assert.deepEqual(shown.sort(), ['run', 'stack', 'talk'].flatMap((n) => [`readme-${n}`, `readme-${n}-narrow`]).sort());
 });
 
 test('the profile describes kinds of work, never the structure of a private system', () => {

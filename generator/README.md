@@ -36,6 +36,11 @@ stack. The page draws the year as a flame chart (time across, depth up) that can
 and scrubbed. `build.mjs` fills in the numbers through [`callstack.mjs`](callstack.mjs) and publishes
 it next to the cards.
 
+The profile README shows the same page as three images, drawn by
+[`cards/readme.mjs`](cards/readme.mjs): GitHub runs no scripts there, so the year replays on a
+loop instead. Each image has a `-narrow` twin that phones get through `<picture>`. The other
+cards are still built for the interactive site at the root of GitHub Pages.
+
 ## Change the words
 
 Everything the profile says is in [`config.mjs`](config.mjs): hero, sections, work,

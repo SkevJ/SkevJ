@@ -22,7 +22,8 @@ import { summarize, normalizeDays, commitHistograms, languageShares } from './li
 import { checkToken, fetchCalendar, fetchLanguages, fetchCommitTimes } from './lib/github.mjs';
 import { hero, section, sectionSize, work, workRowHeight, tools, lately, toolsRowHeight, contact } from './cards/editorial.mjs';
 import { output, rhythm, streak, languages } from './cards/plates.mjs';
-import { callstack } from './callstack.mjs';
+import { callstack, callstackData } from './callstack.mjs';
+import * as readme from './cards/readme.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -161,6 +162,14 @@ async function main() {
       await writeFile(path.join(out, `${name}-${theme}.svg`), svg);
     }
   }
+  const page = callstackData({ s, data, langItems, config });
+  for (const name of ['run', 'stack', 'talk']) {
+    for (const [suffix, W] of [['', readme.WIDE], ['-narrow', readme.NARROW]]) {
+      const doc = readme[name]({ fonts, D: page, W });
+      overflows.push(...doc.overflows.map((o) => `readme-${name}${suffix}: ${o}`));
+      await writeFile(path.join(out, `readme-${name}${suffix}.svg`), await doc.render());
+    }
+  }
   if (overflows.length) {
     const message = `Text runs outside its card:\n  ${overflows.join('\n  ')}`;
     // With real font metrics this is a layout bug: stop before anything is published.
@@ -176,7 +185,7 @@ async function main() {
   const html = buildInteractiveHtml(rendered);
   await writeFile(path.join(out, 'index.html'), html);
   if (args.preview) await writeFile(path.join(out, 'preview.html'), html);
-  await writeFile(path.join(out, 'callstack.html'), await callstack({ s, data, langItems, config }));
+  await writeFile(path.join(out, 'callstack.html'), await callstack(page));
 
   notes.push(...fonts.warnings);
   const summary = [

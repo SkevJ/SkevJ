@@ -17,6 +17,7 @@ const MODERN_UA =
 export const VARIANTS = {
   AX: { family: 'Archivo Expanded', spec: 'Archivo:wdth,wght@125,900', weight: 900 },
   AL: { family: 'Archivo Label', spec: 'Archivo:wdth,wght@100,600', weight: 600 },
+  AB: { family: 'Archivo Body', spec: 'Archivo:wdth,wght@100,400', weight: 400 },
   NS: { family: 'Newsreader', spec: 'Newsreader:opsz,wght@14,400', weight: 400, fallback: 'serif' },
   NI: { family: 'Newsreader Italic', spec: 'Newsreader:ital,opsz,wght@1,14,400', weight: 400, style: 'italic', fallback: 'serif' },
   PM: { family: 'Plex Mono', spec: 'IBM Plex Mono:wght@400', weight: 400, fallback: 'mono' },
