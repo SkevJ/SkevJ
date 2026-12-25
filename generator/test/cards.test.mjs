@@ -4,12 +4,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { config } from '../config.mjs';
 import { themes } from '../lib/theme.mjs';
 import { FontKit } from '../lib/fonts.mjs';
 import { summarize, languageShares } from '../lib/stats.mjs';
 import { hero, section, work, workRowHeight, tools, lately, toolsRowHeight, contact } from '../cards/editorial.mjs';
 import { output, rhythm, streak, languages } from '../cards/plates.mjs';
+import { callstack } from '../callstack.mjs';
 
 const fonts = await new FontKit().load({ offline: true });
 
@@ -53,6 +55,21 @@ for (const [name, make] of Object.entries(makers)) {
     });
   }
 }
+
+test('a streak past 100 days shows in full, on the card and on the call stack', async () => {
+  // 171 active days in a row, and a today that is still empty.
+  const days = [...data.calendar.days.map(([d], i) => [d, i < 200 ? 0 : 1]), ['2026-10-04', 0]];
+  const long = summarize({ ...data, calendar: { days } });
+  const svg = await (await streak({ theme: themes.dark, fonts, s: long })).render();
+  assert.match(svg, /<title>Current streak 171 days/);
+  assert.equal((svg.match(/class="odo"/g) || []).length, 3);
+
+  const html = await callstack({ s: long, data, langItems: languageShares(data.languages.perLanguage), config });
+  const page = JSON.parse(html.match(/id="data">(.*)<\/script>/)[1]);
+  assert.deepEqual(page.days.at(-1), ['2026-10-03', 1, 171]);
+  assert.equal(page.current.length, 171);
+  new vm.Script(html.match(/<script>([\s\S]*)<\/script>/)[1]); // throws if the page's script does not parse
+});
 
 test('the profile describes kinds of work, never the structure of a private system', () => {
   const text = JSON.stringify(config).toLowerCase();

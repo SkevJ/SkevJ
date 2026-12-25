@@ -198,7 +198,7 @@ export async function streak({ theme: t, fonts, s, height = PLATE_HEIGHT }) {
   return doc;
 }
 
-const DISPLAY = { TSQL: 'T-SQL', 'Visual Basic .NET': 'VB.NET', 'HTML+Razor': 'Razor', 'Jupyter Notebook': 'Jupyter' };
+export const DISPLAY = { TSQL: 'T-SQL', 'Visual Basic .NET': 'VB.NET', 'HTML+Razor': 'Razor', 'Jupyter Notebook': 'Jupyter' };
 
 export async function languages({ theme: t, fonts, items, repos, height = PLATE_HEIGHT }) {
   const H = height;

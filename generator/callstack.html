@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Still running</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* A streak is recursion. Blue is the running program, white is what it has done, and yellow is
+   what the debugger's yellow has always been: the statement it is standing on. */
+:root {
+  color-scheme: dark;
+  --blue: #1a2bff; --navy: #0b1266; --deep: #060a38; --pale: #c6ceff; --white: #fff; --now: #ffe100; --ink: #060a38;
+  --side: clamp(20px, 4vw, 56px); --dw: 4px;
+  --mono: 'IBM Plex Mono', Consolas, monospace;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--blue); color: var(--white); font: 400 17px/1.5 Archivo, 'Segoe UI', Arial, sans-serif; }
+h1, h2, h3, p, pre { margin: 0; }
+h1, h2, h3 { font-stretch: 125%; font-weight: 900; line-height: 1.02; letter-spacing: -.03em; text-wrap: balance; }
+h2 { font-size: clamp(34px, 4.6vw, 60px); }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--now); outline-offset: 3px; }
+
+/* ---- The run ---- */
+.hero { position: relative; min-height: max(100svh, 700px); padding: 32px var(--side) 0; }
+.intro, .debug { position: relative; z-index: 1; width: fit-content; }
+.intro { pointer-events: none; }
+h1 { font-size: clamp(38px, 5.7vw, 84px); margin: 14px 0 16px; }
+.intro p { max-width: 50ch; }
+.plot { position: absolute; inset: 0; }
+#chart { display: block; width: 100%; height: 100%; }
+#chart text { font: 600 13px var(--mono); fill: var(--white); stroke: var(--blue); stroke-width: 5px; paint-order: stroke; }
+#scrub { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; -webkit-appearance: none; }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: var(--dw); height: 100%; }
+#scrub::-moz-range-thumb { width: var(--dw); height: 100%; border: 0; }
+.plot:has(#scrub:focus-visible) { outline: 3px solid var(--now); outline-offset: -3px; }
+
+.debug { margin-top: 24px; font: 400 17px/30px var(--mono); }
+.panes { display: flex; gap: 36px; }
+#code span { display: block; --g: min(26px, var(--side)); padding: 0 14px 0 var(--g); margin-left: calc(-1 * var(--g)); position: relative; }
+#code .on { background: var(--now); color: var(--ink); }
+#code .on::before { content: ''; position: absolute; left: 5px; top: 9px; border: 6px solid transparent; border-left: 9px solid var(--ink); }
+#stack { width: 230px; font-size: 15px; line-height: 23px; }
+#stack div { display: flex; justify-content: space-between; min-height: 23px; }
+#stack div:first-child { color: var(--now); font-weight: 600; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; font-size: 15px; line-height: 1.4; }
+button { font: 600 16px Archivo, 'Segoe UI', Arial, sans-serif; height: 44px; padding: 0 18px; border: 2px solid var(--white); background: var(--blue); color: var(--white); cursor: pointer; }
+button:hover { background: var(--white); color: var(--blue); }
+#run { background: var(--now); border-color: var(--now); color: var(--ink); min-width: 130px; }
+#locals { margin-left: 10px; }
+
+/* ---- The other stack: one full-width frame per layer, darker the deeper it sits ---- */
+.band { padding: 88px var(--side); }
+.band > p { margin-top: 18px; max-width: 64ch; font-size: 19px; }
+.layer { padding: 34px var(--side); display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; align-items: baseline; }
+.layer h3 { font-size: clamp(28px, 3.2vw, 42px); display: flex; align-items: baseline; }
+.layer h3 span { font: 400 .55em var(--mono); letter-spacing: 0; margin-right: .6em; }
+.layer .meta { font: 400 15px var(--mono); margin-top: 8px; }
+.layer b { display: block; font-size: clamp(22px, 2.2vw, 28px); font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
+.layer:nth-of-type(1) { background: var(--white); color: var(--blue); }
+.layer:nth-of-type(2) { background: var(--pale); color: var(--navy); }
+.layer:nth-of-type(3) { background: var(--navy); }
+.works { background: var(--deep); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 56px; margin-top: 44px; }
+.grid h3 { font-size: 26px; }
+.grid p { margin-top: 10px; max-width: 52ch; }
+.grid .tags { font: 400 14px var(--mono); color: var(--pale); }
+
+/* ---- The profiler ---- */
+.profile { display: grid; grid-template-columns: 7fr 5fr; gap: 56px clamp(40px, 6vw, 88px); }
+.profile p { margin-top: 12px; max-width: 56ch; }
+.profile h2 { font-size: clamp(30px, 3.4vw, 44px); }
+.hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 260px; margin-top: 32px; align-items: end; }
+.hours i { background: var(--pale); }
+.hours .peak { background: var(--now); }
+.axis { display: grid; grid-template-columns: repeat(4, 1fr); font: 400 14px var(--mono); margin-top: 8px; }
+.lang { display: grid; grid-template-columns: 116px 46px 1fr; align-items: center; margin-top: 14px; }
+.lang:first-child { margin-top: 32px; }
+.lang span { font: 600 15px var(--mono); }
+.lang i { height: 26px; background: var(--pale); min-width: 2px; }
+.lang:first-child i { background: var(--now); }
+
+.contact { background: var(--now); color: var(--ink); }
+.contact h2 { font-size: clamp(52px, 13.5vw, 260px); margin-left: -.04em; }
+.contact .links { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 24px; font-weight: 700; }
+.contact .links + p { font-size: 15px; margin-top: 40px; }
+.contact :focus-visible { outline-color: var(--ink); }
+
+@media (max-width: 1000px) {
+  .hero { display: flex; flex-direction: column; padding-bottom: 40px; min-height: 0; }
+  .plot { position: relative; inset: auto; height: 340px; margin: 12px calc(-1 * var(--side)) 0; order: 1; }
+  .debug { order: 2; }
+}
+@media (max-width: 720px) {
+  .hero { padding-top: 24px; }
+  .plot { height: 300px; }
+  .debug { width: 100%; font-size: min(15px, 3.7vw); line-height: 28px; }
+  #run { min-width: 0; }
+  #locals { margin: 6px 0 0; width: 100%; }
+  .band { padding-block: 64px; }
+  .layer, .grid, .profile { grid-template-columns: 1fr; }
+  .hours { height: 200px; gap: 2px; }
+}
+@media (max-width: 600px) {
+  .panes { flex-direction: column; gap: 16px; }
+  #code span { padding-right: 4px; }
+  #stack { width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div class="intro">
+      <p id="who"></p>
+      <h1 id="title"></h1>
+      <p>Every day with a contribution calls the next one. Miss a day and the whole stack unwinds. Each stripe is a day still waiting; lighter means more contributions.</p>
+    </div>
+    <div class="plot">
+      <svg id="chart" aria-hidden="true"></svg>
+      <input id="scrub" type="range" aria-label="Day of the run">
+    </div>
+    <div class="debug">
+      <div class="panes">
+        <pre id="code"><span>function day(today) {</span><span>  if (!today.contributions) return;</span><span>  day(tomorrow);</span><span>}</span></pre>
+        <div id="stack" aria-hidden="true"></div>
+      </div>
+      <div class="controls">
+        <button id="run" type="button">Run the year</button>
+        <button id="back" type="button">Step back</button>
+        <button id="next" type="button">Step</button>
+        <span id="locals"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="band"><h2>The other stack</h2><p id="intro"></p></div>
+  <div id="layers"></div>
+  <section class="band works"><h2>What runs on it</h2><div class="grid" id="works"></div></section>
+  <section class="band profile" id="profile"></section>
+  <section class="band contact" id="contact"></section>
+</main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const days = D.days; // [date, contributions, depth: days in a row so far]
+const end = days.length - 1;
+
+const date = (d, opts) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+const short = (d) => date(d, { month: 'short', day: 'numeric' });
+const full = (d) => date(d, { month: 'short', day: 'numeric', year: 'numeric' });
+const hour = (h) => (h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} AM` : `${h - 12} PM`);
+const add = (parent, tag, text = '', cls = '') => {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  parent.append(e);
+  return e;
+};
+const draw = (parent, tag, attrs, text = '') => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  e.textContent = text;
+  parent.append(e);
+  return e;
+};
+
+// ---- The page around the run -------------------------------------------------
+const live = D.current.length;
+$('who').textContent = `${D.name}, ${D.role.toLowerCase()}`;
+for (const line of live ? [`${live} ${live === 1 ? 'call' : 'calls'} deep,`, 'no return yet.'] : ['The stack is empty.', `It once ran ${D.longest.length} deep.`]) {
+  add($('title'), 'span', line).style.display = 'block';
+}
+$('intro').textContent = D.intro;
+for (const g of D.tools) {
+  const layer = add($('layers'), 'section', '', 'layer'), head = add(layer, 'div'), h3 = add(head, 'h3');
+  add(h3, 'span', 'at');
+  h3.append(g.title);
+  add(head, 'p', g.meta, 'meta');
+  const items = add(layer, 'p');
+  add(items, 'b', g.items.slice(0, g.primary).join(', '));
+  items.append(g.items.slice(g.primary).join(', '));
+}
+for (const w of D.work) {
+  const box = add($('works'), 'div');
+  add(box, 'h3', w.title);
+  add(box, 'p', w.body);
+  add(box, 'p', w.tags.join(', '), 'tags');
+}
+if (D.hours) {
+  const box = add($('profile'), 'div'), max = Math.max(...D.hours), peak = D.hours.indexOf(max);
+  add(box, 'h2', `Peak load: ${hour(peak)}`);
+  add(box, 'p', `${D.commitCount.toLocaleString('en-US')} commits by hour of the day over 12 months, ${max} of them at ${hour(peak)}. ${D.timezone}, read on ${full(D.commitsAt)}.`);
+  const bars = add(box, 'div', '', 'hours');
+  D.hours.forEach((v, h) => {
+    const bar = add(bars, 'i', '', h === peak ? 'peak' : '');
+    bar.style.height = `${(v / max) * 100}%`;
+    bar.title = `${hour(h)}: ${v} commits`;
+  });
+  const axis = add(box, 'div', '', 'axis');
+  for (const h of ['00:00', '06:00', '12:00', '18:00']) add(axis, 'span', h);
+}
+if (D.languages.length) {
+  const box = add($('profile'), 'div'), top = D.languages[0];
+  add(box, 'h2', `${top.name}: ${top.pct}% of the code`);
+  add(box, 'p', `Share by size${D.repos ? ` across ${D.repos} repositories` : ''}, read on ${full(D.languagesAt)}.`);
+  const list = add(box, 'div');
+  for (const l of D.languages) {
+    const row = add(list, 'div', '', 'lang');
+    add(row, 'b', l.name);
+    add(row, 'span', l.pct ? `${l.pct}%` : '<1%');
+    add(row, 'i').style.width = `${(l.pct / top.pct) * 100}%`;
+  }
+}
+{
+  const box = $('contact');
+  add(box, 'h2', D.contact.word);
+  add(box, 'p', D.contact.body);
+  const links = add(box, 'p', '', 'links');
+  add(links, 'a', D.contact.link).href = D.linkedin;
+  add(links, 'a', 'GitHub').href = `https://github.com/${D.login}`;
+  add(box, 'p', `Contributions read from GitHub up to ${full(days[end][0])}, public and private.`);
+}
+
+// ---- The flame chart: time across, depth up ------------------------------------
+// Runs of consecutive days, as [first, last] indexes. A day stays on the stack until its run ends.
+const runs = [];
+days.forEach(([, , depth], i) => { if (depth === 1) runs.push([i, i]); else if (depth) runs.at(-1)[1] = i; });
+
+const HEAT = ['#5566ff', '#8996ff', '#b7c0ff', '#e3e7ff', '#ffffff'];
+const heat = (c) => Math.min(4, Math.floor(Math.log2(c + 1)) - 1);
+let from = 0, dw = 1, rh = 1, base = 0, done, pointer, tag;
+
+function plot() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
+  from = Math.max(0, end + 1 - (W < 620 ? 150 : D.windowDays)); // a phone gets the last five months, wide enough to touch
+  const shown = days.slice(from);
+  dw = W / shown.length;
+  base = H - 34;
+  rh = (base - 38) / Math.max(12, ...shown.map((d) => d[2]));
+  $('scrub').style.setProperty('--dw', `${dw}px`);
+  $('scrub').min = from;
+  $('scrub').max = end;
+  svg.replaceChildren();
+
+  const paths = HEAT.map(() => ''), gap = rh > 3 ? 0.9 : 0.5;
+  for (const [a, b] of runs) for (let j = a; j <= b && b >= from; j++) {
+    const x = (Math.max(j, from) - from) * dw, y = base - days[j][2] * rh;
+    paths[heat(days[j][1])] += `M${x.toFixed(2)} ${y.toFixed(2)}H${((b + 1 - from) * dw).toFixed(2)}v${(rh - gap).toFixed(2)}H${x.toFixed(2)}z`;
+  }
+  // Everything once, dimmed, and again in full up to the current day.
+  done = draw(draw(svg, 'clipPath', { id: 'done' }), 'rect', { x: 0, y: 0, height: H });
+  const frames = draw(svg, 'g', { id: 'frames', opacity: 0.26 }), lit = draw(svg, 'g', { 'clip-path': 'url(#done)' });
+  paths.forEach((d, k) => { for (const g of [frames, lit]) draw(g, 'path', { d, fill: HEAT[k] }); });
+
+  draw(svg, 'rect', { x: 0, y: base, width: W, height: 2, fill: '#fff' });
+  shown.forEach(([d], i) => {
+    if (!d.endsWith('-01')) return;
+    draw(svg, 'rect', { x: i * dw, y: base, width: 2, height: 9, fill: '#fff' });
+    if (W - i * dw > 40) draw(svg, 'text', { x: i * dw + 7, y: H - 12 }, date(d, { month: 'short' }));
+  });
+  for (const [a, b] of runs) {
+    const depth = days[b][2];
+    if (depth < 14 || b < from + 8 || (live && b === end)) continue;
+    const near = live && a < end && days[b + 2]?.[2] === 1 && b + 2 === end - live + 1 && W > 1000;
+    draw(svg, 'text', { x: (b + 1 - from) * dw, y: base - depth * rh - 8, 'text-anchor': 'end' },
+      near ? `${depth} deep, then ${short(days[b + 1][0])} returned` : depth);
+  }
+  pointer = draw(svg, 'rect', { width: Math.max(3, dw), fill: '#ffe100' });
+  tag = draw(svg, 'text', { style: 'fill:#ffe100' });
+}
+
+// ---- The debugger ---------------------------------------------------------------
+const lines = [...$('code').children];
+let now = end, running = false;
+function at(i) {
+  now = Math.min(end, Math.max(from, i));
+  const [d, c, depth] = days[now], x = (now - from) * dw, W = $('chart').clientWidth;
+  $('scrub').value = now;
+  $('scrub').setAttribute('aria-valuetext', `${full(d)}: ${c} contributions, depth ${depth}`);
+  done.setAttribute('width', x + dw);
+  const top = base - Math.max(1, depth) * rh, popped = c ? 0 : days[now - 1]?.[2] || 0;
+  pointer.setAttribute('x', Math.min(x, W - 3));
+  pointer.setAttribute('y', top);
+  pointer.setAttribute('height', base - top);
+  tag.textContent = `${short(d)}, depth ${depth}`;
+  tag.setAttribute('text-anchor', x > W / 2 ? 'end' : 'start');
+  tag.setAttribute('x', x > W / 2 ? Math.min(W - 10, x + dw) : Math.max(10, x));
+  tag.setAttribute('y', popped ? base - popped * rh - 28 : top - 10); // on a return, clear of the run it ended
+
+  lines.forEach((l, k) => l.classList.toggle('on', k === (c ? 2 : 1)));
+  $('locals').textContent = `contributions = ${c}, depth = ${depth}${popped ? `, ${popped} popped` : ''}`;
+  const frame = (j) => [`day(${short(days[j][0])})`, days[j][1]];
+  const rows = !c ? [['return', '']]
+    : depth <= 6 ? Array.from({ length: depth }, (_, k) => frame(now - k))
+      : [...[0, 1, 2, 3].map((k) => frame(now - k)), [`  ${depth - 5} more`, ''], frame(now - depth + 1)];
+  $('stack').replaceChildren();
+  for (let k = 0; k < 6; k++) {
+    const row = add($('stack'), 'div');
+    for (const text of rows[k] || []) add(row, 'span', text);
+  }
+}
+function setRunning(on) {
+  running = on;
+  $('run').textContent = on ? 'Pause' : 'Run the year';
+}
+$('run').addEventListener('click', () => {
+  if (running) return setRunning(false);
+  if (now === end) at(from);
+  setRunning(true);
+  let last = performance.now(), owed = 0;
+  requestAnimationFrame(function tick(t) {
+    if (!running) return;
+    owed += Math.max(0, Math.min(0.1, (t - last) / 1000)) * 28; // days a second
+    last = t;
+    while (owed >= 1 && now < end) {
+      at(now + 1);
+      owed -= 1;
+      if (!days[now][1] && days[now - 1][2] >= 12) { owed = -16; break; } // let a big unwind be seen
+    }
+    if (now === end) return setRunning(false);
+    requestAnimationFrame(tick);
+  });
+});
+const go = (i) => { setRunning(false); at(i); };
+$('back').addEventListener('click', () => go(now - 1));
+$('next').addEventListener('click', () => go(now + 1));
+$('scrub').addEventListener('input', (e) => go(+e.target.value));
+$('scrub').addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' && !running) at(from + Math.floor((e.clientX - $('chart').getBoundingClientRect().left) / dw));
+});
+$('scrub').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !running) at(end); });
+
+new ResizeObserver(() => { plot(); at(now); }).observe($('chart'));
+</script>
+</body>
+</html>

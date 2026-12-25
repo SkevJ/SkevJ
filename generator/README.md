@@ -28,6 +28,14 @@ If part of the data cannot be read, the cards are still published with yesterday
 values and the run is marked as failed, so GitHub emails you. If there is no data at
 all, nothing is published and yesterday's cards stay online.
 
+## The call stack
+
+[`callstack.html`](callstack.html) is the same data as a program that is still running. A streak is
+recursion: every day with a contribution calls the next one, and a missed day unwinds the whole
+stack. The page draws the year as a flame chart (time across, depth up) that can be run, stepped
+and scrubbed. `build.mjs` fills in the numbers through [`callstack.mjs`](callstack.mjs) and publishes
+it next to the cards.
+
 ## Change the words
 
 Everything the profile says is in [`config.mjs`](config.mjs): hero, sections, work,

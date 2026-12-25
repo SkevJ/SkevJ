@@ -22,6 +22,7 @@ import { summarize, normalizeDays, commitHistograms, languageShares } from './li
 import { checkToken, fetchCalendar, fetchLanguages, fetchCommitTimes } from './lib/github.mjs';
 import { hero, section, sectionSize, work, workRowHeight, tools, lately, toolsRowHeight, contact } from './cards/editorial.mjs';
 import { output, rhythm, streak, languages } from './cards/plates.mjs';
+import { callstack } from './callstack.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -175,6 +176,7 @@ async function main() {
   const html = buildInteractiveHtml(rendered);
   await writeFile(path.join(out, 'index.html'), html);
   if (args.preview) await writeFile(path.join(out, 'preview.html'), html);
+  await writeFile(path.join(out, 'callstack.html'), await callstack({ s, data, langItems, config }));
 
   notes.push(...fonts.warnings);
   const summary = [
